@@ -1,3 +1,17 @@
+## 0.2.0 (2026-11-28)
+
+### ⚠️  Breaking Changes
+
+- **themes:** the ixiptla DaisyUI, shadcn and MUI themes now emit the Vitrina palette and fonts from design-tokens 3.0.0 (text-colored primary, jade accent, Bodoni Moda and Public Sans). The generators' code is unchanged and the obsidiana themes are identical.
+
+### 🧱 Updated Dependencies
+
+- Updated design-tokens to 3.0.0
+
+### ❤️ Thank You
+
+- Itzli Molina @Itzli2000
+
 ## 0.1.0 (2026-11-22)
 
 ### 🩹 Fixes

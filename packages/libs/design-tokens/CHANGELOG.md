@@ -1,3 +1,17 @@
+# 3.0.0 (2026-11-28)
+
+### 🚀 Features
+
+- ⚠️  **design-tokens:** move the ixiptla brand to the Vitrina direction ([84db4c3](https://github.com/codigo-obsidiana/toolkit/commit/84db4c3))
+
+### ⚠️  Breaking Changes
+
+- **design-tokens:** every ixiptla color changes to the Vitrina palette: primary is the text color (no more terracotta), accent is jade (no more ochre), fonts are Bodoni Moda and Public Sans, the label family and the bold base weight are removed, and headers default to weight 400.
+
+### ❤️ Thank You
+
+- Itzli Molina @Itzli2000
+
 ## 2.1.0 (2026-11-22)
 
 ### 🚀 Features
