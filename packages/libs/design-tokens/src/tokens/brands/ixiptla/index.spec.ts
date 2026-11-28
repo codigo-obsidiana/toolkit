@@ -101,8 +101,8 @@ describe('Ixiptla Brand Token Integration', () => {
   describe('CSS Variable Mapping', () => {
     it('should match expected CSS variable names and values', () => {
       // Validate color mappings
-      expect(colorTokens.color.base.light['100'].value).toBe('oklch(98.4% 0.011 76.6)');
-      expect(colorTokens.color.primary.light.default.value).toBe('oklch(48.3% 0.094 42.6)');
+      expect(colorTokens.color.base.light['100'].value).toBe('oklch(92.3% 0.013 86.8)');
+      expect(colorTokens.color.primary.light.default.value).toBe('oklch(25.4% 0.007 118.3)');
       
       // Validate design mappings
       expect(designTokens.design.radius.box.value).toBe('0rem');
@@ -147,23 +147,19 @@ describe('Ixiptla Brand Token Integration', () => {
   });
 
   describe('Brand Identity Validation', () => {
-    it('should maintain Ixiptla color scheme identity', () => {
-      // Terracotta primary (light #8a4b31, dark #ffb59e) and ochre accent
-      expect(colorTokens.color.primary.light.default.value).toBe('oklch(48.3% 0.094 42.6)');
-      expect(colorTokens.color.primary.dark.default.value).toBe('oklch(83.7% 0.092 38)');
-      expect(colorTokens.color.accent.dark.default.value).toBe('oklch(82.9% 0.143 91.4)');
+    it('should maintain the Vitrina color identity', () => {
+      // Neutral basalt/stucco canvas, text-on-bg primary button and jade accent
+      expect(colorTokens.color.primary.dark.default.value).toBe(colorTokens.color.base.dark.content.value);
+      expect(colorTokens.color.primary.light.default.value).toBe(colorTokens.color.base.light.content.value);
+      expect(colorTokens.color.accent.dark.default.value).toBe('oklch(67.8% 0.08 173.2)');
+      expect(colorTokens.color.accent.light.default.value).toBe('oklch(48.2% 0.07 174)');
     });
 
     it('should use brand-specific typography', () => {
-      // Should use Newsreader for headers and Space Grotesk for labels
-      expect(fontTokens.font.family.headers.value[0]).toBe('Newsreader');
-      expect(fontTokens.font.family.label.value[0]).toBe('Space Grotesk');
-      
-      // Should use Inter for body text
-      expect(fontTokens.font.family.base.value[0]).toBe('Inter');
-      
-      // Headers should be bold by default
-      expect(fontTokens.font.weight.headers.default.value).toBe('700');
+      expect(fontTokens.font.family.headers.value[0]).toBe('Bodoni Moda');
+      expect(fontTokens.font.family.base.value[0]).toBe('Public Sans');
+      expect(fontTokens.font.family).not.toHaveProperty('label');
+      expect(fontTokens.font.weight.headers.default.value).toBe('400');
     });
 
     it('should support accessibility requirements', () => {

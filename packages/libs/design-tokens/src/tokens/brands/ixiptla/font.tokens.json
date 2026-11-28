@@ -3,7 +3,7 @@
     "family": {
       "headers": {
         "value": [
-          "Newsreader",
+          "Bodoni Moda",
           "ui-serif",
           "Georgia",
           "serif"
@@ -12,18 +12,10 @@
       },
       "base": {
         "value": [
-          "Inter",
+          "Public Sans",
           "ui-sans-serif",
           "system-ui",
           "sans-serif"
-        ],
-        "type": "fontFamily"
-      },
-      "label": {
-        "value": [
-          "Space Grotesk",
-          "ui-monospace",
-          "monospace"
         ],
         "type": "fontFamily"
       }
@@ -31,7 +23,11 @@
     "weight": {
       "headers": {
         "default": {
-          "value": "700",
+          "value": "400",
+          "type": "fontWeight"
+        },
+        "medium": {
+          "value": "500",
           "type": "fontWeight"
         }
       },
@@ -46,10 +42,6 @@
         },
         "semibold": {
           "value": "600",
-          "type": "fontWeight"
-        },
-        "bold": {
-          "value": "700",
           "type": "fontWeight"
         }
       }
