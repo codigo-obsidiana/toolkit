@@ -47,10 +47,10 @@ describe('Ixiptla Color Tokens', () => {
 
   describe('Color Values', () => {
     const validateOKLCHColor = (value: string) => {
-      const oklchRegex = /^oklch\(\d+\.?\d*% \d+\.?\d* \d+\.?\d*\)$/;
+      const oklchRegex = /^oklch\(\d+\.?\d*% \d+\.?\d* \d+\.?\d*( \/ (0|1|0?\.\d+))?\)$/;
       expect(value).toMatch(oklchRegex);
 
-      const matches = value.match(/oklch\((\d+\.?\d*)% (\d+\.?\d*) (\d+\.?\d*)\)/);
+      const matches = value.match(/oklch\((\d+\.?\d*)% (\d+\.?\d*) (\d+\.?\d*)/);
       if (!matches) throw new Error('Invalid OKLCH format');
 
       const [, lightness, chroma, hue] = matches.map(Number);
@@ -173,16 +173,51 @@ describe('Ixiptla Color Tokens', () => {
     const hue = (value: string) => Number(value.match(/oklch\([\d.]+% [\d.]+ ([\d.]+)\)/)?.[1]);
     const lightness = (value: string) => Number(value.match(/oklch\(([\d.]+)%/)?.[1]);
 
-    it('should keep the Obsidian Codex terracotta primary hue', () => {
-      expect(hue(tokens.color.primary.light.default.value)).toBeGreaterThanOrEqual(35);
-      expect(hue(tokens.color.primary.light.default.value)).toBeLessThanOrEqual(45);
-      expect(hue(tokens.color.primary.dark.default.value)).toBeGreaterThanOrEqual(35);
-      expect(hue(tokens.color.primary.dark.default.value)).toBeLessThanOrEqual(45);
+    const chroma = (value: string) => Number(value.match(/oklch\([\d.]+% ([\d.]+)/)?.[1]);
+
+    it('should use the Vitrina text-on-background inversion for the primary button', () => {
+      (['light', 'dark'] as const).forEach((mode) => {
+        expect(tokens.color.primary[mode].default.value).toBe(tokens.color.base[mode].content.value);
+        expect(tokens.color.primary[mode].content.value).toBe(tokens.color.base[mode]['100'].value);
+        expect(chroma(tokens.color.primary[mode].default.value)).toBeLessThan(0.03);
+      });
     });
 
-    it('should default to a near-black canvas in dark and warm paper in light', () => {
-      expect(lightness(tokens.color.base.dark['100'].value)).toBeLessThan(20);
-      expect(lightness(tokens.color.base.light['100'].value)).toBeGreaterThan(95);
+    it('should use jade as the accent in both modes', () => {
+      expect(tokens.color.accent.dark.default.value).toBe('oklch(67.8% 0.08 173.2)'); // #5FA893
+      expect(tokens.color.accent.light.default.value).toBe('oklch(48.2% 0.07 174)'); // #2C6B5B
+      (['light', 'dark'] as const).forEach((mode) => {
+        expect(hue(tokens.color.accent[mode].text.value)).toBeGreaterThanOrEqual(170);
+        expect(hue(tokens.color.accent[mode].text.value)).toBeLessThanOrEqual(178);
+        expect(tokens.color.ring[mode].default.value).toBe(tokens.color.accent[mode].default.value);
+      });
+    });
+
+    it('should map the Vitrina palette onto the base tokens', () => {
+      expect(tokens.color.base.dark['100'].value).toBe('oklch(23.7% 0.004 128.7)'); // #1E1F1D basalto
+      expect(tokens.color.base.dark['200'].value).toBe('oklch(27.5% 0.006 121.8)'); // #272825
+      expect(tokens.color.base.dark.content.value).toBe('oklch(92.9% 0.017 88)'); // #ECE7DB hueso
+      expect(tokens.color.base.dark.muted.value).toBe('oklch(72.2% 0.019 89.4)'); // #AAA598
+      expect(tokens.color.border.dark.subtle.value).toBe('oklch(35% 0.007 118.2)'); // #3A3B37
+      expect(tokens.color.base.light['100'].value).toBe('oklch(92.3% 0.013 86.8)'); // #E9E5DC estuco
+      expect(tokens.color.base.light['200'].value).toBe('oklch(88.3% 0.016 86.4)'); // #DDD8CD
+      expect(tokens.color.base.light.content.value).toBe('oklch(25.4% 0.007 118.3)'); // #22231F
+      expect(tokens.color.base.light.muted.value).toBe('oklch(45.4% 0.014 84.6)'); // #5A564E
+      expect(tokens.color.border.light.subtle.value).toBe('oklch(82.5% 0.019 86.2)'); // #CBC5B8
+    });
+
+    it('should expose the stage spotlight and contact shadow in both modes', () => {
+      expect(tokens.color.stage.dark['1'].value).toBe('oklch(40.7% 0.01 106.8)'); // #4A4A44
+      expect(tokens.color.stage.dark['2'].value).toBe('oklch(29.1% 0.006 121.8)'); // #2B2C29
+      expect(tokens.color.stage.light['1'].value).toBe('oklch(100% 0 0)'); // #FFFFFF
+      expect(tokens.color.stage.light['2'].value).toBe('oklch(95% 0.01 87.5)'); // #F1EEE7
+      expect(tokens.color.shadow.dark.default.value).toBe('oklch(0% 0 0 / 0.55)'); // rgba(0,0,0,.55)
+      expect(tokens.color.shadow.light.default.value).toBe('oklch(33% 0.023 77.8 / 0.28)'); // rgba(60,52,40,.28)
+    });
+
+    it('should default to a dark basalt canvas in dark and stucco in light', () => {
+      expect(lightness(tokens.color.base.dark['100'].value)).toBeLessThan(25);
+      expect(lightness(tokens.color.base.light['100'].value)).toBeGreaterThan(90);
       expect(lightness(tokens.color.base.light.content.value)).toBeLessThan(50);
       expect(lightness(tokens.color.base.dark.content.value)).toBeGreaterThan(50);
     });

@@ -32,7 +32,7 @@ const OUT_OF_GAMUT_ALLOWED = new Set([
 ]);
 
 const parse = (value: string): Oklch => {
-  const m = value.match(/^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)$/);
+  const m = value.match(/^oklch\(([\d.]+)% ([\d.]+) ([\d.]+)(?: \/ [\d.]+)?\)$/);
   if (!m) throw new Error(`Not an OKLCH value: ${value}`);
   return [Number(m[1]) / 100, Number(m[2]), Number(m[3])];
 };
@@ -100,6 +100,34 @@ describe('Color contrast (WCAG 2, sRGB-clipped)', () => {
     expect(contrast('oklch(98% 0.003 262.2)', 'oklch(72.6% 0.21 245)')).toBeCloseTo(2.34, 2);
     expect(contrast('oklch(26.2% 0.003 262.2)', 'oklch(70.3% 0.16 35)')).toBeCloseTo(5.48, 2);
     expect(contrast('oklch(100% 0 0)', 'oklch(0% 0 0)')).toBeCloseTo(21, 5);
+  });
+
+  describe('ixiptla Vitrina reference ratios (docs/design/vitrina.md)', () => {
+    const c = BRANDS['ixiptla'].color;
+    const v = (group: string, mode: (typeof MODES)[number], key: string) => c[group][mode][key].value;
+    it.each([
+      ['dark', 'base-content on base-100', 'base', 'content', '100', 13.4],
+      ['dark', 'base-muted on base-100', 'base', 'muted', '100', 6.7],
+      ['dark', 'base-muted on base-200', 'base', 'muted', '200', 6.0],
+      ['light', 'base-content on base-100', 'base', 'content', '100', 12.6],
+      ['light', 'base-muted on base-100', 'base', 'muted', '100', 5.8],
+      ['light', 'base-muted on base-200', 'base', 'muted', '200', 5.1],
+    ] as const)('%s: %s', (mode, _label, group, fg, bg, ratio) => {
+      expect(contrast(v(group, mode, fg), v('base', mode, bg))).toBeCloseTo(ratio, 1);
+    });
+
+    it.each([
+      ['dark', 5.9],
+      ['light', 5.0],
+    ] as const)('%s: jade accent on base-100', (mode, ratio) => {
+      expect(contrast(v('accent', mode, 'default'), v('base', mode, '100'))).toBeCloseTo(ratio, 1);
+    });
+
+    it.each(MODES)('%s: primary button is the text-on-background inversion', (mode) => {
+      expect(v('primary', mode, 'default')).toBe(v('base', mode, 'content'));
+      expect(v('primary', mode, 'content')).toBe(v('base', mode, '100'));
+      expect(contrast(v('primary', mode, 'content'), v('primary', mode, 'default'))).toBeGreaterThanOrEqual(12.5);
+    });
   });
 
   describe.each(Object.entries(BRANDS))('%s', (brand, palette) => {
