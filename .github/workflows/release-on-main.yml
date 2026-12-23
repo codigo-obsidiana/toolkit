@@ -1,0 +1,99 @@
+# Reusable workflow: tags and publishes the version in the caller's package.json.
+# See "Release on main" in the README for the caller file.
+name: Release on main
+
+on:
+  workflow_call:
+    inputs:
+      tag-prefix:
+        description: Text placed before the version in the tag name.
+        type: string
+        default: v
+      changelog-file:
+        description: Changelog path, relative to the repository root.
+        type: string
+        default: CHANGELOG.md
+
+permissions: {}
+
+jobs:
+  release:
+    name: Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    # Groups are shared by the whole calling repository, so the name is specific to
+    # this job: reusing the caller's group would block or cancel the run.
+    # `queue: max` keeps every waiting run; by default a newer one replaces it.
+    concurrency:
+      group: toolkit-release-on-main-job
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - name: Check out the pushed commit
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Publish the release if it is missing
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TARGET_SHA: ${{ github.sha }}
+          TAG_PREFIX: ${{ inputs.tag-prefix }}
+          CHANGELOG_FILE: ${{ inputs.changelog-file }}
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          version=$(jq -r '.version // empty' package.json) || fail "Could not read package.json."
+          [[ -n "$version" ]] || fail "package.json has no version."
+
+          number='(0|[1-9][0-9]*)'
+          identifier='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+          semver="^$number\.$number\.$number(-$identifier(\.$identifier)*)?(\+[0-9a-zA-Z-]+(\.[0-9a-zA-Z-]+)*)?$"
+          [[ "$version" =~ $semver ]] || fail "The version in package.json is not valid semver."
+
+          tag="$TAG_PREFIX$version"
+          encoded_tag=$(jq -rn --arg tag "$tag" '$tag | @uri')
+          lookup_error="$RUNNER_TEMP/release-lookup-error.txt"
+          notes_file="$RUNNER_TEMP/release-notes.md"
+
+          if gh api "repos/$GH_REPO/releases/tags/$encoded_tag" --silent 2> "$lookup_error"; then
+            echo "Release $tag already exists, nothing to do."
+            exit 0
+          fi
+          # Only a 404 means "no release"; any other error must not lead to a new one.
+          if ! grep -qF '(HTTP 404)' "$lookup_error"; then
+            cat "$lookup_error" >&2
+            fail "Could not check whether release $tag exists."
+          fi
+
+          # Body of the "## [version]" section, up to the next "## " heading.
+          : > "$notes_file"
+          if [[ -f "$CHANGELOG_FILE" ]]; then
+            awk -v heading="## [$version]" '
+              /^## / { inside = (index($0, heading) == 1); next }
+              inside && (started || /[^ \t\r]/) { started = 1; print }
+            ' < "$CHANGELOG_FILE" > "$notes_file"
+          fi
+
+          # GitHub ignores the target when the tag already exists.
+          args=(--title "$tag" --target "$TARGET_SHA")
+          if [[ -s "$notes_file" ]]; then
+            args+=(--notes-file "$notes_file")
+          else
+            echo "No changelog section for $version, using GitHub's generated notes."
+            args+=(--generate-notes)
+          fi
+          # A hyphen after "+" is build metadata, not a prerelease.
+          if [[ "${version%%+*}" == *-* ]]; then
+            args+=(--prerelease)
+          fi
+
+          gh release create "$tag" "${args[@]}"
