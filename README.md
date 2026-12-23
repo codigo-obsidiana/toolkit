@@ -277,6 +277,45 @@ npx nx release --dry-run
 npx nx release
 ```
 
+### Release on main (reusable workflow)
+
+[`release-on-main.yml`](.github/workflows/release-on-main.yml) tags and publishes a GitHub release when a new version reaches `main`. Any repository can call it with this file, `.github/workflows/release.yml`:
+
+```yaml
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: codigo-obsidiana/toolkit/.github/workflows/release-on-main.yml@release-workflow-v1
+    # Optional, these are the defaults
+    with:
+      tag-prefix: v
+      changelog-file: CHANGELOG.md
+```
+
+| Input            | Default        | Description                                       |
+| ---------------- | -------------- | ------------------------------------------------- |
+| `tag-prefix`     | `v`            | Text before the version; `''` gives tags without a prefix |
+| `changelog-file` | `CHANGELOG.md` | Changelog path, relative to the repository root   |
+
+On each push it reads `version` from the root `package.json` and then:
+
+- **The release exists**: it does nothing, so pushes that keep the version are safe.
+- **The release is missing**: it creates the tag on the pushed commit and publishes the release. If the tag already exists, the release uses it where it is.
+- **Notes**: the `## [1.2.0] - 2026-12-22` section of the changelog, or GitHub's generated notes if there is none.
+- **Prereleases**: versions such as `1.2.0-beta.1` are marked as prerelease.
+- **Errors**: the run fails if the version is missing or is not valid semver, or if GitHub returns an error. If the release cannot be created, the error explains how to recover.
+
+Fix failed runs before pushing again: if a later push reaches `main` first, its run publishes the version on its own commit.
+
+It uses the caller's `GITHUB_TOKEN` and needs no secrets. Releases created with that token do not start other workflows that listen to `release` or tag pushes.
+
 ## 🤝 Community
 
 - [GitHub Issues](https://github.com/codigo-obsidiana/toolkit/issues)
