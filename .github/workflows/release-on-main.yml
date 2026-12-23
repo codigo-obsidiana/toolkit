@@ -61,17 +61,33 @@ jobs:
 
           tag="$TAG_PREFIX$version"
           encoded_tag=$(jq -rn --arg tag "$tag" '$tag | @uri')
+          response="$RUNNER_TEMP/release-response.json"
           lookup_error="$RUNNER_TEMP/release-lookup-error.txt"
           notes_file="$RUNNER_TEMP/release-notes.md"
 
-          if gh api "repos/$GH_REPO/releases/tags/$encoded_tag" --silent 2> "$lookup_error"; then
+          # Succeeds if the resource exists. Only a 404 means "missing": any other
+          # error stops the run, so it never leads to a new release.
+          exists() {
+            if gh api "repos/$GH_REPO/$1" > "$response" 2> "$lookup_error"; then
+              return 0
+            fi
+            grep -qF '(HTTP 404)' "$lookup_error" && return 1
+            cat "$lookup_error" >&2
+            fail "Could not check whether $tag exists ($1)."
+          }
+
+          if exists "releases/tags/$encoded_tag"; then
             echo "Release $tag already exists, nothing to do."
             exit 0
           fi
-          # Only a 404 means "no release"; any other error must not lead to a new one.
-          if ! grep -qF '(HTTP 404)' "$lookup_error"; then
-            cat "$lookup_error" >&2
-            fail "Could not check whether release $tag exists."
+
+          # With an existing tag no target is sent: GitHub can refuse a target whose
+          # workflow files differ from the default branch, even if it goes unused.
+          target="$TARGET_SHA"
+          if exists "git/ref/tags/$encoded_tag" &&
+            jq -e --arg ref "refs/tags/$tag" 'type == "object" and .ref == $ref' "$response" > /dev/null; then
+            echo "Tag $tag already exists, the release will use it."
+            target=""
           fi
 
           # Body of the "## [version]" section, up to the next "## " heading.
@@ -83,17 +99,27 @@ jobs:
             ' < "$CHANGELOG_FILE" > "$notes_file"
           fi
 
-          # GitHub ignores the target when the tag already exists.
-          args=(--title "$tag" --target "$TARGET_SHA")
-          if [[ -s "$notes_file" ]]; then
-            args+=(--notes-file "$notes_file")
-          else
+          if [[ ! -s "$notes_file" ]]; then
             echo "No changelog section for $version, using GitHub's generated notes."
-            args+=(--generate-notes)
           fi
           # A hyphen after "+" is build metadata, not a prerelease.
+          prerelease=false
           if [[ "${version%%+*}" == *-* ]]; then
-            args+=(--prerelease)
+            prerelease=true
           fi
 
-          gh release create "$tag" "${args[@]}"
+          # "legacy" lets GitHub choose the latest release by date and version, so
+          # rerunning an old run does not mark an old version as latest.
+          if ! jq -n --arg tag "$tag" --arg target "$target" \
+            --argjson prerelease "$prerelease" --rawfile notes "$notes_file" '
+              {tag_name: $tag, name: $tag, prerelease: $prerelease, make_latest: "legacy"}
+              + (if $target == "" then {} else {target_commitish: $target} end)
+              + (if $notes == "" then {generate_release_notes: true} else {body: $notes} end)
+            ' | gh api --method POST "repos/$GH_REPO/releases" --input - > "$response"; then
+            cat "$response" >&2
+            if [[ -z "$target" ]]; then
+              fail "Could not create release $tag on the existing tag. Fix the error above and rerun this job."
+            fi
+            fail "Could not create release $tag. To recover, push the tag at this exact commit with your own credentials (git tag '$tag' $TARGET_SHA && git push origin 'refs/tags/$tag'), then rerun this job."
+          fi
+          echo "Published $(jq -r '.html_url' "$response")"
